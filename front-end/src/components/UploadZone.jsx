@@ -168,6 +168,28 @@ export default function UploadZone({
     setSelectedFiles(prev => prev.filter((_, idx) => idx !== indexToRemove));
   };
 
+  const moveFileUp = (index) => {
+    if (index === 0) return;
+    setSelectedFiles(prev => {
+      const newFiles = [...prev];
+      const temp = newFiles[index - 1];
+      newFiles[index - 1] = newFiles[index];
+      newFiles[index] = temp;
+      return newFiles;
+    });
+  };
+
+  const moveFileDown = (index) => {
+    if (index === selectedFiles.length - 1) return;
+    setSelectedFiles(prev => {
+      const newFiles = [...prev];
+      const temp = newFiles[index + 1];
+      newFiles[index + 1] = newFiles[index];
+      newFiles[index] = temp;
+      return newFiles;
+    });
+  };
+
   const triggerFileBrowser = () => {
     if (fileInputRef.current) {
       fileInputRef.current.click();
@@ -249,12 +271,23 @@ export default function UploadZone({
               <span className="material-symbols-outlined text-primary text-[20px]">folder_open</span>
               Selected Documents ({selectedFiles.length})
             </h3>
-            <button 
-              onClick={() => setSelectedFiles([])} 
-              className="text-error font-label-sm hover:underline flex items-center gap-1"
-            >
-              Clear All
-            </button>
+            <div className="flex items-center gap-4">
+              {tool.multiple && (
+                <button 
+                  onClick={triggerFileBrowser} 
+                  className="text-primary font-label-sm hover:underline flex items-center gap-1"
+                >
+                  <span className="material-symbols-outlined text-[18px]">add</span>
+                  Add More Files
+                </button>
+              )}
+              <button 
+                onClick={() => setSelectedFiles([])} 
+                className="text-error font-label-sm hover:underline flex items-center gap-1"
+              >
+                Clear All
+              </button>
+            </div>
           </div>
 
           <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
@@ -264,6 +297,24 @@ export default function UploadZone({
                 className="flex items-center justify-between p-3 rounded-lg bg-surface-container-low dark:bg-slate-800 border border-outline-variant/20 dark:border-slate-600 hover:border-primary/20 transition-all"
               >
                 <div className="flex items-center gap-3 overflow-hidden">
+                  {tool.multiple && (
+                    <div className="flex flex-col mr-1">
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); moveFileUp(idx); }}
+                        disabled={idx === 0}
+                        className="text-outline hover:text-primary transition-colors disabled:opacity-30 disabled:cursor-not-allowed leading-none flex items-center justify-center h-5 w-6"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">keyboard_arrow_up</span>
+                      </button>
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); moveFileDown(idx); }}
+                        disabled={idx === selectedFiles.length - 1}
+                        className="text-outline hover:text-primary transition-colors disabled:opacity-30 disabled:cursor-not-allowed leading-none flex items-center justify-center h-5 w-6"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">keyboard_arrow_down</span>
+                      </button>
+                    </div>
+                  )}
                   <span className="material-symbols-outlined text-primary dark:text-primary">description</span>
                   <span className="font-body-md text-on-surface dark:text-gray-200 truncate max-w-md">{file.name}</span>
                   <span className="font-body-md text-on-surface-variant dark:text-gray-400 text-[14px] flex-shrink-0">({formatBytes(file.size)})</span>
