@@ -15,6 +15,12 @@ import pdfplumber
 import openpyxl
 import platform
 import shutil
+from docx import Document
+from docxcompose.composer import Composer
+
+if platform.system() == 'Windows':
+    import win32com.client
+    import pythoncom
 
 app = Flask(__name__)
 CORS(app)
@@ -476,6 +482,78 @@ def edit_pdf():
     finally:
         if os.path.exists(temp_pdf_path):
             os.remove(temp_pdf_path)
+
+@app.route('/api/merge-docx', methods=['POST'])
+def merge_docx():
+    if 'files' not in request.files:
+        return jsonify({"error": "No files part"}), 400
+    
+    files = request.files.getlist('files')
+    if not files or files[0].filename == '':
+        return jsonify({"error": "No selected files"}), 400
+
+    try:
+        master_doc = Document(files[0])
+        composer = Composer(master_doc)
+        
+        for file in files[1:]:
+            doc = Document(file)
+            composer.append(doc)
+            
+        output_io = BytesIO()
+        composer.save(output_io)
+        output_io.seek(0)
+        
+        return send_file(output_io, mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document', as_attachment=True, download_name='merged.docx')
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/merge-pptx', methods=['POST'])
+def merge_pptx():
+    if 'files' not in request.files:
+        return jsonify({"error": "No files part"}), 400
+    
+    files = request.files.getlist('files')
+    if not files or files[0].filename == '':
+        return jsonify({"error": "No selected files"}), 400
+
+    if platform.system() != 'Windows':
+        return jsonify({"error": "Merging PPTX requires Windows with Microsoft Office installed."}), 500
+
+    temp_dir = tempfile.mkdtemp()
+    
+    try:
+        pythoncom.CoInitialize()
+        ppt_instance = win32com.client.Dispatch("PowerPoint.Application")
+        
+        target_path = os.path.join(temp_dir, "target.pptx")
+        files[0].save(target_path)
+        
+        # WithWindow=False might not work for PowerPoint, but we can try False, False, False
+        target_prs = ppt_instance.Presentations.Open(target_path, WithWindow=False)
+        
+        for file in files[1:]:
+            source_path = os.path.join(temp_dir, file.filename)
+            file.save(source_path)
+            target_prs.Slides.InsertFromFile(source_path, target_prs.Slides.Count)
+            
+        target_prs.Save()
+        target_prs.Close()
+        ppt_instance.Quit()
+        
+        with open(target_path, 'rb') as f:
+            pptx_data = f.read()
+            
+        output_io = BytesIO(pptx_data)
+        return send_file(output_io, mimetype='application/vnd.openxmlformats-officedocument.presentationml.presentation', as_attachment=True, download_name='merged.pptx')
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    finally:
+        try:
+            pythoncom.CoUninitialize()
+        except Exception:
+            pass
+        shutil.rmtree(temp_dir, ignore_errors=True)
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)

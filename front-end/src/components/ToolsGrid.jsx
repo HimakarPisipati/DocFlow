@@ -13,14 +13,16 @@ const tools = [
   { id: 'pdf2img', icon: 'image', title: 'PDF to Image', description: 'Export PDF pages as high-quality PNG images inside a zip archive.', supported: true },
   { id: 'ocr', icon: 'document_scanner', title: 'OCR Scanner', description: 'Make scanned PDFs searchable and editable using advanced text recognition.', supported: false },
   { id: 'compress', icon: 'compress', title: 'Compress PDF', description: 'Reduce file size significantly without losing perceptible document or image quality.', supported: true },
-  { id: 'edit', icon: 'edit', title: 'Edit PDF', description: 'Add custom watermarks and text to your PDF documents.', supported: true }
+  { id: 'edit', icon: 'edit', title: 'Edit PDF', description: 'Add custom watermarks and text to your PDF documents.', supported: true },
+  { id: 'merge_docx', icon: 'description', title: 'Merge Word Docs', description: 'Combine multiple Word documents into a single cohesive DOCX file.', supported: true },
+  { id: 'merge_ppts', icon: 'slideshow', title: 'Merge PowerPoints', description: 'Combine multiple PowerPoint presentations into a single cohesive PPTX file.', supported: true }
 ];
 
 export default function ToolsGrid({ activeTool, setActiveTool, onViewAll, showHeader = true }) {
   // Filter and order tools for the Popular Tools section
   let displayTools = tools;
   if (showHeader) {
-    const popularIds = ['office2pdf', 'edit', 'split', 'merge', 'protect'];
+    const popularIds = ['office2pdf', 'edit', 'split', 'merge', 'protect', 'merge_docx', 'merge_ppts'];
     displayTools = popularIds.map(id => tools.find(t => t.id === id)).filter(Boolean);
   }
 

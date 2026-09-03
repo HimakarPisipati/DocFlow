@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 
 export default function UploadZone({ 
   activeTool, 
@@ -99,6 +100,20 @@ export default function UploadZone({
           accept: '.pdf',
           multiple: false
         };
+      case 'merge_docx':
+        return {
+          title: 'Merge Word Documents',
+          description: 'Select two or more Word documents (.docx) to combine into a single file.',
+          accept: '.docx',
+          multiple: true
+        };
+      case 'merge_ppts':
+        return {
+          title: 'Merge PowerPoints',
+          description: 'Select two or more PowerPoint presentations (.pptx) to combine into a single file.',
+          accept: '.pptx',
+          multiple: true
+        };
       default:
         return {
           title: 'DocFlow Secure Vault',
@@ -168,26 +183,19 @@ export default function UploadZone({
     setSelectedFiles(prev => prev.filter((_, idx) => idx !== indexToRemove));
   };
 
-  const moveFileUp = (index) => {
-    if (index === 0) return;
-    setSelectedFiles(prev => {
-      const newFiles = [...prev];
-      const temp = newFiles[index - 1];
-      newFiles[index - 1] = newFiles[index];
-      newFiles[index] = temp;
-      return newFiles;
-    });
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+
+  const onDragStart = () => {
+    setIsDraggingFile(true);
   };
 
-  const moveFileDown = (index) => {
-    if (index === selectedFiles.length - 1) return;
-    setSelectedFiles(prev => {
-      const newFiles = [...prev];
-      const temp = newFiles[index + 1];
-      newFiles[index + 1] = newFiles[index];
-      newFiles[index] = temp;
-      return newFiles;
-    });
+  const onDragEnd = (result) => {
+    setIsDraggingFile(false);
+    if (!result.destination) return;
+    const items = Array.from(selectedFiles);
+    const [reorderedItem] = items.splice(result.source.index, 1);
+    items.splice(result.destination.index, 0, reorderedItem);
+    setSelectedFiles(items);
   };
 
   const triggerFileBrowser = () => {
@@ -265,7 +273,10 @@ export default function UploadZone({
 
       {/* Selected Files List */}
       {selectedFiles.length > 0 && (
-        <div className="glass-card rounded-xl p-6 space-y-4 max-w-3xl mx-auto border border-outline-variant/30 animate-fade-in">
+        <div 
+          className="glass-card rounded-xl p-6 space-y-4 max-w-3xl mx-auto border border-outline-variant/30 animate-fade-in"
+          style={isDraggingFile ? { backdropFilter: 'none', transform: 'none' } : {}}
+        >
           <div className="flex items-center justify-between border-b border-outline-variant/20 dark:border-slate-700 pb-3">
             <h3 className="font-headline-md text-[18px] text-on-surface dark:text-gray-100 flex items-center gap-2">
               <span className="material-symbols-outlined text-primary text-[20px]">folder_open</span>
@@ -275,62 +286,81 @@ export default function UploadZone({
               {tool.multiple && (
                 <button 
                   onClick={triggerFileBrowser} 
-                  className="text-primary font-label-sm hover:underline flex items-center gap-1"
+                  className="text-primary font-label-sm flex items-center gap-1 group"
                 >
                   <span className="material-symbols-outlined text-[18px]">add</span>
-                  Add More Files
+                  <span className="group-hover:underline">Add More Files</span>
                 </button>
               )}
               <button 
                 onClick={() => setSelectedFiles([])} 
-                className="text-error font-label-sm hover:underline flex items-center gap-1"
+                className="text-error font-label-sm flex items-center gap-1 group"
               >
-                Clear All
+                <span className="group-hover:underline">Clear All</span>
               </button>
             </div>
           </div>
 
-          <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
-            {selectedFiles.map((file, idx) => (
-              <div 
-                key={idx} 
-                className="flex items-center justify-between p-3 rounded-lg bg-surface-container-low dark:bg-slate-800 border border-outline-variant/20 dark:border-slate-600 hover:border-primary/20 transition-all"
-              >
-                <div className="flex items-center gap-3 overflow-hidden">
-                  {tool.multiple && (
-                    <div className="flex flex-col mr-1">
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); moveFileUp(idx); }}
-                        disabled={idx === 0}
-                        className="text-outline hover:text-primary transition-colors disabled:opacity-30 disabled:cursor-not-allowed leading-none flex items-center justify-center h-5 w-6"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">keyboard_arrow_up</span>
-                      </button>
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); moveFileDown(idx); }}
-                        disabled={idx === selectedFiles.length - 1}
-                        className="text-outline hover:text-primary transition-colors disabled:opacity-30 disabled:cursor-not-allowed leading-none flex items-center justify-center h-5 w-6"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">keyboard_arrow_down</span>
-                      </button>
-                    </div>
-                  )}
-                  <span className="material-symbols-outlined text-primary dark:text-primary">description</span>
-                  <span className="font-body-md text-on-surface dark:text-gray-200 truncate max-w-md">{file.name}</span>
-                  <span className="font-body-md text-on-surface-variant dark:text-gray-400 text-[14px] flex-shrink-0">({formatBytes(file.size)})</span>
-                </div>
-                <button 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removeFile(idx);
-                  }}
-                  className="p-1 rounded-full text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors"
+          <DragDropContext onDragStart={onDragStart} onDragEnd={onDragEnd}>
+            <Droppable droppableId="selected-files" direction="horizontal">
+              {(provided) => (
+                <div 
+                  className="flex overflow-x-auto gap-4 pb-4 px-2 pt-12 custom-scrollbar items-stretch min-h-[180px]"
+                  {...provided.droppableProps}
+                  ref={provided.innerRef}
                 >
-                  <span className="material-symbols-outlined text-[20px]">delete</span>
-                </button>
-              </div>
-            ))}
-          </div>
+                  {selectedFiles.map((file, idx) => (
+                    <Draggable key={`${file.name}-${idx}`} draggableId={`${file.name}-${idx}`} index={idx}>
+                      {(provided, snapshot) => (
+                        <div 
+                          ref={provided.innerRef}
+                          {...provided.draggableProps}
+                          {...(tool.multiple ? provided.dragHandleProps : {})}
+                          style={provided.draggableProps.style}
+                          className={`relative flex flex-col items-center justify-center p-4 w-36 flex-shrink-0 rounded-xl bg-surface-container-low dark:bg-slate-800 border ${snapshot.isDragging ? 'border-primary shadow-lg scale-[1.02] z-10' : 'border-outline-variant/30 dark:border-slate-600'} hover:border-primary/40 transition-all ${tool.multiple ? 'cursor-grab active:cursor-grabbing' : ''} group`}
+                        >
+                          {/* Custom Tooltip */}
+                          <div className="absolute -top-12 left-1/2 -translate-x-1/2 px-3 py-1.5 bg-surface dark:bg-slate-700 text-on-surface dark:text-gray-100 text-[11px] font-medium rounded-lg shadow-xl opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-200 z-[100] whitespace-nowrap overflow-hidden text-ellipsis max-w-[250px] border border-outline-variant/20 dark:border-slate-600">
+                            {file.name}
+                          </div>
+                          {tool.multiple && (
+                            <div className="absolute -top-2 -left-2 w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs shadow-md z-20 border-2 border-surface dark:border-slate-800">
+                              {idx + 1}
+                            </div>
+                          )}
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeFile(idx);
+                            }}
+                            className="absolute top-2 right-2 p-1 rounded-full bg-surface-container-high/80 backdrop-blur-sm text-on-surface-variant hover:text-error hover:bg-error/10 transition-colors opacity-0 group-hover:opacity-100"
+                            title="Remove file"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">close</span>
+                          </button>
+                          
+                          <div className={`w-14 h-14 rounded-full flex items-center justify-center mb-3 ${snapshot.isDragging ? 'bg-primary/20 text-primary' : 'bg-primary/10 text-primary'}`}>
+                            <span className="material-symbols-outlined text-[32px]">
+                              {file.type.includes('image') ? 'image' : file.name.toLowerCase().endsWith('.pptx') ? 'slideshow' : 'description'}
+                            </span>
+                          </div>
+
+                          <span className="font-body-sm text-center text-on-surface dark:text-gray-200 truncate w-full text-[13px] font-medium px-1" title={file.name}>
+                            {file.name}
+                          </span>
+                          
+                          <span className="font-label-sm text-on-surface-variant dark:text-gray-400 text-[11px] mt-1">
+                            {formatBytes(file.size)}
+                          </span>
+                        </div>
+                      )}
+                    </Draggable>
+                  ))}
+                  {provided.placeholder}
+                </div>
+              )}
+            </Droppable>
+          </DragDropContext>
 
           {/* Password Input for PDF Protect Tool */}
           {activeTool === 'protect' && (
@@ -453,7 +483,9 @@ export default function UploadZone({
                    activeTool === 'pdf2xlsx' ? 'Convert to Excel' : 
                    activeTool === 'split' ? 'Split PDF' : 
                    activeTool === 'compress' ? 'Compress PDF' : 
-                   activeTool === 'edit' ? 'Watermark PDF' : 'Process'}
+                   activeTool === 'edit' ? 'Watermark PDF' : 
+                   activeTool === 'merge_docx' ? 'Merge Documents' : 
+                   activeTool === 'merge_ppts' ? 'Merge Presentations' : 'Process'}
                 </button>
               </div>
             )}

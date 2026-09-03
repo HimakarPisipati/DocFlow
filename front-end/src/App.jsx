@@ -65,14 +65,16 @@ export default function App() {
 
   const handleToolSelect = (toolId) => {
     setActiveTool(toolId);
-    if (uploadZoneRef.current) {
-      setTimeout(() => {
+    setTimeout(() => {
+      if (uploadZoneRef.current) {
         const yOffset = -100;
         const element = uploadZoneRef.current;
         const y = element.getBoundingClientRect().top + window.pageYOffset + yOffset;
         window.scrollTo({ top: y, behavior: 'smooth' });
-      }, 50);
-    }
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 100);
   };
 
   // Clear states when active tool changes
@@ -172,6 +174,26 @@ export default function App() {
         if (watermark) formData.append('watermark', watermark);
         downloadFilename = `${baseName}_edited.pdf`;
       }
+      else if (activeTool === 'merge_docx') {
+        if (selectedFiles.length < 2) {
+          throw new Error('Please select at least two Word documents to merge.');
+        }
+        endpoint = `${apiServer}/api/merge-docx`;
+        selectedFiles.forEach(file => {
+          formData.append('files', file);
+        });
+        downloadFilename = `${baseName}_merged.docx`;
+      }
+      else if (activeTool === 'merge_ppts') {
+        if (selectedFiles.length < 2) {
+          throw new Error('Please select at least two PowerPoint presentations to merge.');
+        }
+        endpoint = `${apiServer}/api/merge-pptx`;
+        selectedFiles.forEach(file => {
+          formData.append('files', file);
+        });
+        downloadFilename = `${baseName}_merged.pptx`;
+      }
       else {
         throw new Error('Selected tool is not supported yet.');
       }
@@ -234,7 +256,17 @@ export default function App() {
             await writable.write(blob);
             await writable.close();
           } catch (err) {
-            console.log('User cancelled save prompt');
+            if (err.name !== 'AbortError') {
+              console.warn('showSaveFilePicker failed (likely due to gesture timeout). Falling back to standard download.');
+              const link = document.createElement('a');
+              link.href = downloadUrl;
+              link.download = downloadFilename;
+              document.body.appendChild(link);
+              link.click();
+              link.remove();
+            } else {
+              console.log('User cancelled save prompt');
+            }
           }
         } else {
           const link = document.createElement('a');
@@ -258,7 +290,9 @@ export default function App() {
         img2pdf: 'Image to PDF',
         office2pdf: 'Office to PDF',
         compress: 'Compress PDF',
-        edit: 'Edit PDF'
+        edit: 'Edit PDF',
+        merge_docx: 'Word to Word (Merge)',
+        merge_ppts: 'PPTX to PPTX (Merge)'
       };
 
       const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -328,7 +362,17 @@ export default function App() {
             await writable.write(blob);
             await writable.close();
           } catch (err) {
-            console.log('User cancelled save prompt');
+            if (err.name !== 'AbortError') {
+              console.warn('showSaveFilePicker failed (likely due to gesture timeout). Falling back to standard download.');
+              const link = document.createElement('a');
+              link.href = downloadUrl;
+              link.download = downloadFilename;
+              document.body.appendChild(link);
+              link.click();
+              link.remove();
+            } else {
+              console.log('User cancelled save prompt');
+            }
           }
         } else {
           const link = document.createElement('a');
