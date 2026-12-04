@@ -10,8 +10,12 @@ import PdfEditor from './components/PdfEditor';
 import AboutUs from './components/AboutUs';
 import ContactUs from './components/ContactUs';
 import PrivacyPolicy from './components/PrivacyPolicy';
+import OCR from './pages/OCR';
 
-const API_BASE = 'https://docflow-backend-oovp.onrender.com';
+const isLocalhost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const API_BASE = isLocalhost ? 'http://127.0.0.1:5000' : 'https://docflow-backend-oovp.onrender.com';
 
 export default function App() {
   const [activeTool, setActiveTool] = useState('merge');
@@ -31,7 +35,10 @@ export default function App() {
     const saved = localStorage.getItem('autoClear');
     return saved !== null ? saved === 'true' : true;
   });
-  const [apiServer, setApiServer] = useState(() => localStorage.getItem('apiServer') || API_BASE);
+  const [apiServer, setApiServer] = useState(() => {
+    if (isLocalhost) return 'http://127.0.0.1:5000';
+    return localStorage.getItem('apiServer') || API_BASE;
+  });
 
   const [currentView, setCurrentView] = useState('dashboard');
   const [processedDocuments, setProcessedDocuments] = useState([]);
@@ -447,7 +454,9 @@ export default function App() {
             )}
 
             <div ref={uploadZoneRef} className="scroll-mt-24">
-              {activeTool === 'edit' && selectedFiles.length > 0 ? (
+              {activeTool === 'ocr' ? (
+                <OCR apiServer={apiServer} />
+              ) : activeTool === 'edit' && selectedFiles.length > 0 ? (
                 <PdfEditor
                   file={selectedFiles[0]}
                   onSave={handleEditorSave}

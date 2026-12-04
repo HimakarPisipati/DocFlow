@@ -11,7 +11,7 @@ const tools = [
   { id: 'img2pdf', icon: 'picture_as_pdf', title: 'Image to PDF', description: 'Convert and combine PNG, JPG, or JPEG images into a single PDF document.', supported: true },
   { id: 'protect', icon: 'lock', title: 'Protect PDF', description: 'Add industrial-grade passwords and AES encryption to secure your PDF files.', supported: true },
   { id: 'pdf2img', icon: 'image', title: 'PDF to Image', description: 'Export PDF pages as high-quality PNG images inside a zip archive.', supported: true },
-  { id: 'ocr', icon: 'document_scanner', title: 'OCR Scanner', description: 'Make scanned PDFs searchable and editable using advanced text recognition.', supported: false },
+  { id: 'ocr', icon: 'document_scanner', title: 'OCR Scanner', description: 'Extract editable text from scanned documents and images with zero data retention.', supported: true },
   { id: 'compress', icon: 'compress', title: 'Compress PDF', description: 'Reduce file size significantly without losing perceptible document or image quality.', supported: true },
   { id: 'edit', icon: 'edit', title: 'Edit PDF', description: 'Add custom watermarks and text to your PDF documents.', supported: true },
   { id: 'merge_docx', icon: 'description', title: 'Merge Word Docs', description: 'Combine multiple Word documents into a single cohesive DOCX file.', supported: true },
@@ -22,7 +22,7 @@ export default function ToolsGrid({ activeTool, setActiveTool, onViewAll, showHe
   // Filter and order tools for the Popular Tools section
   let displayTools = tools;
   if (showHeader) {
-    const popularIds = ['office2pdf', 'edit', 'split', 'merge', 'protect', 'merge_docx', 'merge_ppts'];
+    const popularIds = ['ocr', 'office2pdf', 'edit', 'split', 'merge', 'protect', 'merge_docx', 'merge_ppts'];
     displayTools = popularIds.map(id => tools.find(t => t.id === id)).filter(Boolean);
   }
 

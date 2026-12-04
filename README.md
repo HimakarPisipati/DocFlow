@@ -77,6 +77,7 @@ Docflow bridges this gap by offering a cohesive ecosystem where users can merge,
 | 🎨 **Modern Interface** - Clean, responsive Tailwind styling | 📑 **PDF Manipulation** - Merge, split, compress | 🔒 **Secure Processing** - Safe file handling |
 | 🖱️ **Drag & Drop** - Seamless file uploads | 🔄 **Format Conversion** - PDF to Word, Image to PDF | ⚡ **Async Architecture** - Non-blocking operations |
 | 🌙 **Dark Mode** - Built-in theme support | 📊 **Data Extraction** - Intelligent text parsing | 🚀 **Optimized Performance** - Fast render times |
+| 🔍 **OCR Scanner** - Extract text & searchable PDFs | 🖼️ **Image & PDF OCR** - In-memory Tesseract OCR | 🛡️ **Zero Data Retention** - `BytesIO` only, no disk writes |
 
 ---
 

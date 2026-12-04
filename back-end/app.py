@@ -8,6 +8,8 @@ from flask_cors import CORS
 from pypdf import PdfWriter, PdfReader
 from PIL import Image
 import fitz
+import pytesseract
+from pdf2image import convert_from_bytes
 from pdf2docx import Converter
 from pptx import Presentation
 from pptx.util import Inches
@@ -21,9 +23,17 @@ from docxcompose.composer import Composer
 if platform.system() == 'Windows':
     import win32com.client
     import pythoncom
+    _win_tesseract = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    if os.path.exists(_win_tesseract):
+        pytesseract.pytesseract.tesseract_cmd = _win_tesseract
 
 app = Flask(__name__)
+app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50MB max payload
 CORS(app)
+
+@app.errorhandler(413)
+def request_entity_too_large(error):
+    return jsonify({"error": "File payload too large. Maximum allowed size is 50MB."}), 413
 
 # Use correct LibreOffice path depending on the OS
 if platform.system() == 'Windows':
@@ -554,6 +564,135 @@ def merge_pptx():
         except Exception:
             pass
         shutil.rmtree(temp_dir, ignore_errors=True)
+
+MAX_OCR_PAGES = 25
+ALLOWED_IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.webp'}
+ALLOWED_IMAGE_MIMES = {'image/png', 'image/jpeg', 'image/jpg', 'image/webp'}
+
+@app.route('/api/v1/ocr', methods=['POST'])
+def ocr_document():
+    if 'file' not in request.files:
+        return jsonify({"error": "No file part in the request."}), 400
+
+    file = request.files['file']
+    if not file or file.filename == '':
+        return jsonify({"error": "No file selected."}), 400
+
+    output_format = request.args.get('format', 'json').lower()
+    if output_format not in {'json', 'txt', 'pdf'}:
+        return jsonify({"error": "Invalid format parameter. Use 'json', 'txt', or 'pdf'."}), 400
+
+    filename = file.filename.lower()
+    ext = os.path.splitext(filename)[1]
+    mimetype = (file.mimetype or '').lower()
+
+    is_pdf = ext == '.pdf' or mimetype == 'application/pdf'
+    is_image = ext in ALLOWED_IMAGE_EXTENSIONS or mimetype in ALLOWED_IMAGE_MIMES
+
+    if not is_pdf and not is_image:
+        return jsonify({"error": "Unsupported file type. Please upload a PDF, PNG, JPG, or WEBP file."}), 400
+
+    try:
+        file_bytes = file.read()
+        if not file_bytes:
+            return jsonify({"error": "Uploaded file is empty."}), 400
+
+        pages_data = []
+        pdf_writer = PdfWriter() if output_format == 'pdf' else None
+
+        if is_pdf:
+            # Inspect page count without rasterizing the entire document into RAM
+            with fitz.open(stream=file_bytes, filetype="pdf") as doc:
+                total_pages = len(doc)
+
+            if total_pages == 0:
+                return jsonify({"error": "The uploaded PDF has 0 pages."}), 400
+            if total_pages > MAX_OCR_PAGES:
+                return jsonify({
+                    "error": f"PDF has {total_pages} pages, exceeding the {MAX_OCR_PAGES}-page limit per OCR run."
+                }), 400
+
+            for page_num in range(1, total_pages + 1):
+                try:
+                    images = convert_from_bytes(
+                        file_bytes,
+                        first_page=page_num,
+                        last_page=page_num,
+                        dpi=200
+                    )
+                    img = images[0] if images else None
+                except Exception:
+                    # Fallback to PyMuPDF if poppler is not installed locally
+                    with fitz.open(stream=file_bytes, filetype="pdf") as doc:
+                        page = doc[page_num - 1]
+                        pix = page.get_pixmap(dpi=200)
+                        img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                        del pix
+                    images = None
+
+                if img is None:
+                    continue
+                try:
+                    if output_format == 'pdf':
+                        pdf_page_bytes = pytesseract.image_to_pdf_or_hocr(img, extension='pdf')
+                        page_reader = PdfReader(BytesIO(pdf_page_bytes))
+                        for page in page_reader.pages:
+                            pdf_writer.add_page(page)
+                    else:
+                        text = pytesseract.image_to_string(img).strip()
+                        pages_data.append({"page": page_num, "text": text})
+                finally:
+                    img.close()
+                    if images is not None:
+                        del images
+                    del img
+        else:
+            total_pages = 1
+            with Image.open(BytesIO(file_bytes)) as img:
+                if output_format == 'pdf':
+                    pdf_page_bytes = pytesseract.image_to_pdf_or_hocr(img, extension='pdf')
+                    page_reader = PdfReader(BytesIO(pdf_page_bytes))
+                    for page in page_reader.pages:
+                        pdf_writer.add_page(page)
+                else:
+                    text = pytesseract.image_to_string(img).strip()
+                    pages_data.append({"page": 1, "text": text})
+
+        if output_format == 'pdf':
+            output_io = BytesIO()
+            pdf_writer.write(output_io)
+            pdf_writer.close()
+            output_io.seek(0)
+            return send_file(
+                output_io,
+                mimetype='application/pdf',
+                as_attachment=True,
+                download_name='ocr_searchable.pdf'
+            )
+
+        if output_format == 'txt':
+            txt_content = "\n\n".join(
+                f"--- Page {p['page']} ---\n{p['text']}" for p in pages_data
+            )
+            txt_io = BytesIO(txt_content.encode('utf-8'))
+            txt_io.seek(0)
+            return send_file(
+                txt_io,
+                mimetype='text/plain',
+                as_attachment=True,
+                download_name='ocr_result.txt'
+            )
+
+        full_text = "\n\n".join(p["text"] for p in pages_data if p["text"])
+        return jsonify({
+            "status": "success",
+            "total_pages": total_pages,
+            "full_text": full_text,
+            "pages": pages_data
+        }), 200
+
+    except Exception as e:
+        return jsonify({"error": f"OCR processing failed: {str(e)}"}), 500
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
